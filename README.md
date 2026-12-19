@@ -28,3 +28,10 @@ The upstream addon picks its formulas from the Turtle client version; on OctoWoW
 New panels in the stats dropdown: **Melee vs Boss (hit)** and **Spell vs Boss**. `/bcsrules vanilla` goes back to the old formulas, `/bcsrules server` to the new ones.
 Tests: `node tests/rules_test.js` (formulas against a line-by-line port of the server code), `node tests/bcs_integration.js` (loads the real addon files on a fake client), `node tests/lint50.js <file>` (Lua 5.0 check); they need Node.js with `fengari`.
 Not verified: in-game rendering of the new panels, hit bonuses from talents/set bonuses that the tooltip patterns do not read.
+
+## Fork notes (1.17.0): talents of every class, English and French client
+Talent texts come from the game files (`BCS_Talents.lua`).
+ - French client: hit, spell hit, crit, haste, mana regeneration, penetration and block talents of all classes are now read
+ - added or updated for both languages: Precision (rogue, melee only or melee and ranged depending on the client text), Dual Wield Specialization (off hand hit), Wand Specialization, Malice (ranged crit), Swift Reflexes, Mental Strength, Serrated Blades, Arcane Subtlety, Arcane Impact, Element's Grace
+ - test: `node tests/talents_test.js`
+Not done: on a French client, item and buff texts and the melee crit are still read in English only.

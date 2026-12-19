@@ -512,6 +512,31 @@ local function ScanAllGear()
 	end
 end
 
+-- Bonus trouves par BCS_Talents.lua (talents francais, et anglais absents ci-dessous)
+local TALENT_VARS = {
+	surefooted = function(v) surefooted = v end,
+	vengeful_strikes = function(v) vengefulStrikes = v end,
+	master_of_arms = function(v) masterOfArms = v * UnitLevel("player") end,
+	spiritual_guidance = function(v) spiritualGuidance = v end,
+	improved_inner_fire = function(v) impInnerFire = v end,
+	ironclad = function(v) ironClad = v end,
+	toughness = function(v) toughness = v end,
+	enhancing_totems = function(v)
+		enhancingTotems = v
+		BCScache["talents"].enhancing_totems = v
+	end,
+}
+
+local function AddTalentBonus(key, value)
+	if TALENT_VARS[key] then
+		TALENT_VARS[key](value)
+	elseif strfind(key, "^" .. strlower(playerClass) .. "_") then
+		TalentCache[key] = TalentCache[key] + value
+	else
+		BCScache["talents"][key] = BCScache["talents"][key] + value
+	end
+end
+
 -- Unified talent scanning
 local function ScanAllTalents()
 	-- Reset talent cache values
@@ -542,6 +567,8 @@ local function ScanAllTalents()
 					if text then
 						if text == TOOLTIP_TALENT_NEXT_RANK then break end
 						local _, _, value, value1
+
+						BCS.ReadTalentText(text, AddTalentBonus)
 
 						-- ===== MELEE HIT =====
 						-- Rogue
@@ -622,10 +649,6 @@ local function ScanAllTalents()
 						end
 
 						-- ===== HASTE =====
-						-- Priest Mental Strength
-						_, _, value = strfind(text, L["Increases your total intellect by %d+%% and your spell casting speed by (%d+)%%"])
-						if value then BCScache["talents"].spell_haste = BCScache["talents"].spell_haste + tonumber(value) end
-
 						-- Paladin Vengeful Strikes
 						_, _, value = strfind(text, L["Zeal increases your attack and casting speed by an additional (%d+)%% per stack"])
 						if value then vengefulStrikes = tonumber(value) end
@@ -704,9 +727,6 @@ local function ScanAllTalents()
 							if value then TalentCache.warlock_searing_pain = TalentCache.warlock_searing_pain + tonumber(value) end
 
 						elseif playerClass == "MAGE" then
-							-- Arcane Impact
-							_, _, value = strfind(text, L["Increases the critical strike chance of your Arcane Explosion and Arcane Missiles spells by an additional (%d+)%%."])
-							if value then TalentCache.mage_arcane_spells = TalentCache.mage_arcane_spells + tonumber(value) end
 							-- Incinerate
 							_, _, value = strfind(text, L["Increases the critical strike chance of your Fire Blast and Scorch spells by (%d+)%%."])
 							if value then
@@ -1204,7 +1224,8 @@ function BCS:RunScans()
 	if BCS.needScanTalents then
 		ScanAllTalents()
 	end
-	if BCS.needScanGear then
+	-- les talents changent aussi ce que donne l'equipement (Surefooted avec deux armes)
+	if BCS.needScanGear or BCS.needScanTalents then
 		ScanAllGear()
 	end
 	if BCS.needScanAuras then
@@ -1349,9 +1370,16 @@ function BCS:GetHitRating(hitOnly)
 	end
 end
 
+-- Toucher en plus pour la seule main gauche (Guerrier : Dual Wield Specialization)
+function BCS:GetOffhandHitBonus()
+	return BCScache["talents"].offhand_hit
+end
+
 function BCS:GetRangedHitRating()
 	-- All scanning now done by ScanAllGear
+	-- melee_only_hit : talents reserves aux armes de melee (Precision du voleur) ; ranged_hit : baguettes (mage, pretre)
 	local ranged_hit = BCS:GetHitRating(true) + BCScache["gear"].ranged_hit - BCScache["auras"].hit_debuff
+		+ BCScache["talents"].ranged_hit - BCScache["talents"].melee_only_hit
 	if ranged_hit < 0 then
 		ranged_hit = 0
 	end
@@ -1514,7 +1542,8 @@ function BCS:GetSpellCritFromClass(class)
 		return lightningBolt, chainLightning,
 			TalentCache.shaman_lightning_shield,
 			fireFrost,
-			TalentCache.shaman_healing_spells, 0
+			TalentCache.shaman_healing_spells,
+			TalentCache.shaman_instant_spells
 
 	else
 		return 0, 0, 0, 0, 0, 0
@@ -1822,18 +1851,18 @@ function BCS:GetArmorPen()
 		local _, _, itemID = strfind(GetInventoryItemLink("player", 16) or "", "item:(%d+)")
 		if itemID then
 			local itemName, itemLink, itemQuality, itemMinLevel, itemType, itemSubType = GetItemInfo(itemID)
-			if itemSubType and (itemSubType == L["One-Handed Maces"] or itemSubType == L["Two-Handed Maces"]) then
+			if itemSubType and (itemSubType == L["One-Handed Maces"] or itemSubType == L["Two-Handed Maces"] or strfind(itemSubType, "^Masse")) then
 				talentArmorPen = masterOfArms
 			end
 		end
 	end
 
-	return BCScache["gear"].armor_pen + BCScache["auras"].armor_pen + talentArmorPen, talentArmorPen
+	return BCScache["gear"].armor_pen + BCScache["auras"].armor_pen + BCScache["talents"].armor_pen + talentArmorPen, talentArmorPen
 end
 
 function BCS:GetSpellPen()
 	-- All scanning now done by ScanAllGear
-	return BCScache["gear"].spell_pen
+	return BCScache["gear"].spell_pen + BCScache["talents"].spell_pen
 end
 
 function BCS:GetHPRegen()

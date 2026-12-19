@@ -521,16 +521,18 @@ local function IsWandUser()
 	return playerClass == "PRIEST" or playerClass == "MAGE" or playerClass == "WARLOCK"
 end
 
-function BCS:GetMissChanceRaw(wepSkill)
+-- offhand = true : main gauche (toucher en plus de Dual Wield Specialization)
+function BCS:GetMissChanceRaw(wepSkill, offhand)
+	local hitBonus = BCS:GetHitRating() + (offhand and BCS:GetOffhandHitBonus() or 0)
 	if BCS:UseServerRules() then
 		-- 5 % - 0,2 % par point (competence - 315) - toucher ; pas de borne ici (les appelants bornent)
-		return 5 - 0.2 * (wepSkill - BCS:BossDefense()) - BCS:GetHitRating()
+		return 5 - 0.2 * (wepSkill - BCS:BossDefense()) - hitBonus
 	end
 	local diff = wepSkill - 315
 	local miss = 5
 
 	if TURTLE_WOW_VERSION ~= nil then
-		miss = miss - (diff * 0.2) - BCS:GetHitRating()
+		miss = miss - (diff * 0.2) - hitBonus
 	else
 		if diff < -10 then
 			miss = miss - diff * 0.2;
@@ -538,7 +540,7 @@ function BCS:GetMissChanceRaw(wepSkill)
 			miss = miss - diff * 0.1;
 		end
 
-		local hitChance = BCS:GetHitRating()
+		local hitChance = hitBonus
 		-- if skill diff < -10 then subtract one from +hit, if there is any +hit
 		if (diff < -10) and (hitChance > 0) then
 			hitChance = hitChance - 1
@@ -552,8 +554,8 @@ function BCS:GetMissChance(wepSkill)
 	return max(0, min(BCS:GetMissChanceRaw(wepSkill), 60))
 end
 
-function BCS:GetDualWieldMissChance(wepSkill)
-	return max(0, min(BCS:GetMissChanceRaw(wepSkill) + 19, 60))
+function BCS:GetDualWieldMissChance(wepSkill, offhand)
+	return max(0, min(BCS:GetMissChanceRaw(wepSkill, offhand) + 19, 60))
 end
 
 -- toucher qu'il faut AU TOTAL pour ne plus rater un boss 63 (attaque blanche ; deux armes : +19 %)
@@ -603,8 +605,8 @@ function BCS:GetBossCritModifier(wepSkill)
 	return -3
 end
 
-function BCS:GetDualWieldCritCap(wepSkill)
-	local cap = 100 - self:GetDualWieldMissChance(wepSkill) - self:GetGlanceChance(wepSkill) - self:GetDodgeChance(wepSkill);
+function BCS:GetDualWieldCritCap(wepSkill, offhand)
+	local cap = 100 - self:GetDualWieldMissChance(wepSkill, offhand) - self:GetGlanceChance(wepSkill) - self:GetDodgeChance(wepSkill);
 	if (cap > 100) then
 		cap = 100;
 	end
@@ -626,8 +628,8 @@ function BCS:GetCritCap(wepSkill)
 end
 
 -- plafond de critique de FACE (parade et blocage s'ajoutent a la table d'attaque)
-function BCS:GetCritCapFront(wepSkill, dual)
-	local miss = dual and self:GetDualWieldMissChance(wepSkill) or self:GetMissChance(wepSkill)
+function BCS:GetCritCapFront(wepSkill, dual, offhand)
+	local miss = dual and self:GetDualWieldMissChance(wepSkill, offhand) or self:GetMissChance(wepSkill)
 	return BCS.Rules.CritCapFront(miss, self:GetDodgeChance(wepSkill), self:GetBossParryChance(wepSkill), self:GetGlanceChance(wepSkill), self:GetBossBlockChance(wepSkill))
 end
 
@@ -883,7 +885,7 @@ function BCS:SetBossMissChance(statFrame)
 	if OffhandHasWeapon() == 1 then
 		text:SetText(format("%.1f%% | %.1f%%",
 				BCS:GetDualWieldMissChance(BCS:GetMHWeaponSkill()),
-				BCS:GetDualWieldMissChance(BCS:GetOHWeaponSkill())))
+				BCS:GetDualWieldMissChance(BCS:GetOHWeaponSkill(), true)))
 	else
 		text:SetText(format("%.1f%%", mh_miss))
 	end
@@ -936,7 +938,7 @@ function BCS:SetBossCritCap(statFrame)
 	if OffhandHasWeapon() == 1 then
 		text:SetText(format("%.1f%% | %.1f%%",
 				BCS:GetDualWieldCritCap(BCS:GetMHWeaponSkill()),
-				BCS:GetDualWieldCritCap(BCS:GetOHWeaponSkill())))
+				BCS:GetDualWieldCritCap(BCS:GetOHWeaponSkill(), true)))
 	else
 		text:SetText(format("%.1f%%", BCS:GetCritCap(BCS:GetMHWeaponSkill())))
 	end
@@ -955,7 +957,7 @@ function BCS:SetEffectiveBossCrit(statFrame)
 		local critOH = math.max(0, BCS:GetCritChance() + BCS:GetBossCritModifier(BCS:GetOHWeaponSkill()))
 		text:SetText(format("%.1f%% | %.1f%%",
 				math.min(critMH, BCS:GetDualWieldCritCap(BCS:GetMHWeaponSkill())),
-				math.min(critOH, BCS:GetDualWieldCritCap(BCS:GetOHWeaponSkill()))
+				math.min(critOH, BCS:GetDualWieldCritCap(BCS:GetOHWeaponSkill(), true))
 		))
 	else
 		text:SetText(format("%.1f%%", math.min(critMH, BCS:GetCritCap(BCS:GetMHWeaponSkill()))))
@@ -1098,6 +1100,9 @@ function BCS:SetSpellCritChance(statFrame)
 			end
 			if spell5 > 0 then
 				GameTooltip:AddLine(format(L.CRIT_HEALING, total5))
+			end
+			if spell6 > 0 then
+				GameTooltip:AddLine(format(L.CRIT_INSTANT, total6))
 			end
 		end
 
@@ -1450,7 +1455,7 @@ function BCS:SetCritCapFront(statFrame)
 	label:SetText(L.CRIT_CAP_FRONT_COLON)
 	local dual = OffhandHasWeapon() == 1
 	if dual then
-		text:SetText(format("%.1f%% | %.1f%%", BCS:GetCritCapFront(BCS:GetMHWeaponSkill(), true), BCS:GetCritCapFront(BCS:GetOHWeaponSkill(), true)))
+		text:SetText(format("%.1f%% | %.1f%%", BCS:GetCritCapFront(BCS:GetMHWeaponSkill(), true), BCS:GetCritCapFront(BCS:GetOHWeaponSkill(), true, true)))
 	else
 		text:SetText(format("%.1f%%", BCS:GetCritCapFront(BCS:GetMHWeaponSkill(), false)))
 	end

@@ -369,6 +369,7 @@ BCS["L"] = {
 	CRIT_CHAINLIGHTNING = "Chain Lightning: %.2f%%",
 	CRIT_LIGHTNINGSHIELD = "Lightning Shield: %.2f%%",
 	CRIT_FIREFROST = "Fire and Frost spells: %.2f%%",
+	CRIT_INSTANT = "Instant cast spells: %.2f%%",
 
 	["Equip: Improves your chance to get a critical strike with missile weapons by (%d)%%."] = "Equip: Improves your chance to get a critical strike with missile weapons by (%d)%%.",
 	["(%d)%% Spell Critical Strike"] = "(%d)%% Spell Critical Strike",

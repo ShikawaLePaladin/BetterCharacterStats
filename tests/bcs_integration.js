@@ -39,6 +39,7 @@ end
 -- statistiques simulees du personnage
 HIT = 0; SPELLHIT = 0; MH = 300; OH = 300; CRIT = 10; SCRIT = 8; PEN = 0
 BCS.GetHitRating = function() return HIT end
+BCS.GetOffhandHitBonus = function() return OHHIT or 0 end
 BCS.GetSpellHitRating = function() return SPELLHIT, 0, 0, 0, 0, 0 end
 BCS.GetMHWeaponSkill = function() return MH end
 BCS.GetOHWeaponSkill = function() return OH end
@@ -62,6 +63,7 @@ s = get('show("PLAYERSTAT_MELEE_BOSS")'); has(s, 'Crit Cap: 45.5%', 'plafond de 
 run('HIT=5; MH=305', 's2'); s = get('show("PLAYERSTAT_MELEE_BOSS")');
 has(s, 'Miss %: 2.0%', 'echec 305 : 7 - 5 = 2 % (l ancien code Vanilla donnait 1 %)'); has(s, 'Glance Dmg: 75%', 'glancing 305 = 75 % (l ancien code donnait 85 %)');
 // 3. deux armes
+run('HIT=5; MH=300; OH=300; DUAL=true; OHHIT=10', 's3b'); s = get('show("PLAYERSTAT_MELEE_BOSS")'); has(s, 'Miss %: 22.0% | 12.0%', 'main gauche : 10 % de toucher en plus (Dual Wield Specialization)'); run('OHHIT=0', 's3c');
 run('HIT=5; MH=300; OH=300; DUAL=true', 's3'); s = get('show("PLAYERSTAT_MELEE_BOSS")'); has(s, 'Miss %: 22.0% | 22.0%', 'deux armes : 8 + 19 - 5 = 22 %');
 // 4. panneau 2
 run('HIT=5; MH=300; DUAL=false', 's4'); s = get('show("PLAYERSTAT_MELEE_BOSS2")');
